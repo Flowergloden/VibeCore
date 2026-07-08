@@ -35,14 +35,15 @@ Plugins/VibeCore/
 |---|---|---|
 | 新增 generator | `Scripts/VibeCore/Generators/` | 继承 `BaseGenerator<TInput, TOutput>` |
 | 新增 LLM 适配器 | `Scripts/VibeCore/Core/types.ts` | 实现 `LLMClient` 接口 |
-| 调整编译输出 | `tsconfig.json` | `outDir: ../../Content/JavaScript` |
+| 调整编译输出 | `tsconfig.json` | `outDir: ../../Content/JavaScript`, `rootDir: Scripts` |
 | 统一入口 | `Scripts/VibeCore/index.ts` | barrel re-export |
-| 构建 | `Tools/Build-VibeCore.ps1` | npm install + tsc |
+| 构建 | `Tools/Build-TypeScript.ps1` | 通用 TS 编译管线自动发现并编译所有 TS 项目 |
 | 业务调用 | `Content/JavaScript/puerts/first_run.js` | `require('VibeCore/Generators')` |
 
 ## CONVENTIONS
 
 - **模块输出：** `tsconfig.json` 输出 `CommonJS` 到 `Content/JavaScript/VibeCore/`，保留 `.d.ts` 与 source map。
+- **通用管线约定：** VibeCore 是通用 TS 编译管线 `Tools/Build-TypeScript.ps1` 自动发现的项目之一；新插件或 Source 模块只需按同样约定放置 `tsconfig.json` + `package.json` 即可加入统一构建。
 - **严格模式：** `strict`、`noImplicitAny`、`noImplicitReturns`、`noUnusedLocals`、`noUnusedParameters` 全开。
 - **Barrel 模式：** `index.ts` 集中 re-export 子目录，业务脚本按 `require('VibeCore/Generators')` 引用。
 - **Generator 模式：** 所有生成器继承 `BaseGenerator<TInput, TOutput>`，通过 `GeneratorContext` 注入 `llmClient`/`logger`/`abortSignal`。
@@ -50,7 +51,7 @@ Plugins/VibeCore/
 
 ## ANTI-PATTERNS
 
-- **不要手动编辑 `Content/JavaScript/VibeCore/` 下的编译产物。** 改 `Plugins/VibeCore/Scripts/` 后重新运行 `Tools/Build-VibeCore.ps1` 或 `npm run build`。
+- **不要手动编辑 `Content/JavaScript/VibeCore/` 下的编译产物。** 改 `Plugins/VibeCore/Scripts/` 后运行 `Tools/Build-TypeScript.ps1`（或 `npm run build`）重新编译。
 - **不要把 `node_modules/` 提交到 VibeCore 仓库。** 已在 `.gitignore` 中忽略。
 - **不要把 VibeCore 的 Git 变更混入 Perforce 主仓库。** `.p4ignore` 已排除本目录，保持边界。
 - **不要在 generator 中直接依赖具体 LLM 实现。** 通过 `GeneratorContext.llmClient` 注入，保持可替换。
@@ -65,8 +66,8 @@ Plugins/VibeCore/
 ## COMMANDS
 
 ```powershell
-# 构建 VibeCore（在项目根执行）
-.\Tools\Build-VibeCore.ps1
+# 构建 VibeCore（通用管线，会同时构建其他 TS 项目）
+.\Tools\Build-TypeScript.ps1
 
 # 或进入目录手动构建
 cd Plugins/VibeCore

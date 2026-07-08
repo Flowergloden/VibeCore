@@ -29,10 +29,10 @@ VibeCore 通过 **Git** 独立管理，Perforce 主仓库完全忽略本目录�
 ```powershell
 # 在项目根执行
 git clone <VibeCore-repo-url> Plugins/VibeCore
-& .\Tools\Build-VibeCore.ps1
+& .\Tools\Build-TypeScript.ps1
 ```
 
-`Build-VibeCore.ps1` 会安装依赖并运行 `tsc`，把编译输出放到项目根 `Content/JavaScript/VibeCore/`，使 Puerts 的 `require` 能正确加载 VibeCore 模块。
+`Build-TypeScript.ps1` 会自动发现并编译所有 TS 项目（包括 VibeCore），把编译输出放到项目根 `Content/JavaScript/VibeCore/`，使 Puerts 的 `require` 能正确加载 VibeCore 模块。
 
 ## 编译
 
