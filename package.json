@@ -1,0 +1,15 @@
+{
+  "name": "vibecore",
+  "version": "0.1.0",
+  "description": "Core TypeScript generators for LLM-driven content creation in VibeRPG",
+  "main": "Content/JavaScript/VibeCore/index.js",
+  "types": "Content/JavaScript/VibeCore/index.d.ts",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -p tsconfig.json --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

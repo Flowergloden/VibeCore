@@ -1,0 +1,5 @@
+node_modules/
+Content/JavaScript/VibeCore/**/*.js
+Content/JavaScript/VibeCore/**/*.js.map
+Content/JavaScript/VibeCore/**/*.d.ts
+Content/JavaScript/VibeCore/**/*.d.ts.map
