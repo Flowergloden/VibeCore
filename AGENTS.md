@@ -38,7 +38,7 @@ Plugins/VibeCore/
 | 调整编译输出 | `tsconfig.json` | `outDir: ../../Content/JavaScript`, `rootDir: Scripts` |
 | 统一入口 | `Scripts/VibeCore/index.ts` | barrel re-export |
 | 构建 | `Tools/Build-TypeScript.ps1` | 通用 TS 编译管线自动发现并编译所有 TS 项目 |
-| 业务调用 | `Content/JavaScript/puerts/first_run.js` | `require('VibeCore/Generators')` |
+| 业务调用 | `Content/JavaScript/VibeCore/Entry.js` | `UVRGameInstance::OnStart` 加载入口后 `require('VibeCore/Generators')` |
 
 ## CONVENTIONS
 
