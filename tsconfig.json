@@ -3,6 +3,7 @@
     "target": "ES2020",
     "module": "CommonJS",
     "moduleResolution": "node",
+    "typeRoots": ["../../Typing", "./node_modules/@types"],
     "lib": ["ES2020", "DOM"],
     "outDir": "../../Content/JavaScript",
     "rootDir": "Scripts",

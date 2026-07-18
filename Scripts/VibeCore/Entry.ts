@@ -1,9 +1,7 @@
 import "./index";
-import { DialogueGenerator, MockLLMClient } from './';
-
-declare const argv: {
-    getByName(name: string): unknown;
-};
+import type {DialogueFragment} from './';
+import {DialogueGenerator, MockLLMClient} from './';
+import {argv} from 'puerts';
 
 interface VRDialogue {
     OnDialogueResult: {
@@ -15,7 +13,7 @@ interface VRDialogue {
 const generator = new DialogueGenerator();
 
 function main(): void {
-    const VRDialogue = argv.getByName('VRDialogue') as VRDialogue | undefined;
+    const VRDialogue = argv.getByName('VRDialogue') as unknown as VRDialogue | undefined;
     if (!VRDialogue) {
         console.warn("VRDialogue not found in argv");
         return;
@@ -31,12 +29,16 @@ function main(): void {
     };
 
     VRDialogue.OnDialogueResult.Add(async (broadcastJson: string) => {
-        const { HandleId: handleId, History: history, LastChoiceId: lastChoiceId } = JSON.parse(broadcastJson);
-        const fragment = await generator.generate(
-            { history, lastChoiceId },
-            ctx
-        );
-        VRDialogue.ProvideResult(handleId, JSON.stringify(fragment));
+        try {
+            const parsed = JSON.parse(broadcastJson) as Record<string, unknown>;
+            const handleId = (parsed.HandleId ?? parsed.handleId ?? -1) as number;
+            const history = (parsed.History ?? parsed.history ?? []) as DialogueFragment[];
+            const lastChoiceId = (parsed.LastChoiceId ?? parsed.lastChoiceId ?? '') as string;
+            const fragment = await generator.generate({history, lastChoiceId}, ctx);
+            VRDialogue.ProvideResult(handleId, JSON.stringify(fragment));
+        } catch (err) {
+            console.error(`OnDialogueResult handler failed: ${String(err)}`);
+        }
     });
 
     console.log("VibeRPG Entry loaded");
