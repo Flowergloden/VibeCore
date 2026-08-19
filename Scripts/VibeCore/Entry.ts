@@ -98,8 +98,6 @@ function main(): void {
     VRDialogue.OnDialogueSessionTerminated.Add((sessionId: string) => {
         manager.evict(sessionId);
     });
-
-    console.log("VibeRPG Entry loaded");
 }
 
 main();
