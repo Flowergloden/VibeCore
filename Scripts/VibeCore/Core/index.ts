@@ -13,6 +13,7 @@ export {
 } from './Compression';
 export { AssembleParts, ContextAssembler, DefaultContextAssembler } from './ContextAssembler';
 export { BaseGenerator, Generator } from './Generator';
+export { GeneratorRegistry } from './Registry';
 export {
     applyBudget,
     CharTokenEstimator,
