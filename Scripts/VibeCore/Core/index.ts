@@ -5,6 +5,12 @@ export {
     toWireMessage,
     toWireMessages,
 } from './Chat';
+export {
+    CompressionStrategy,
+    NoCompression,
+    SlidingWindowCompression,
+    SummarizeCompression,
+} from './Compression';
 export { AssembleParts, ContextAssembler, DefaultContextAssembler } from './ContextAssembler';
 export { BaseGenerator, Generator } from './Generator';
 export {
