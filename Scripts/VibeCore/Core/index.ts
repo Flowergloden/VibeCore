@@ -20,6 +20,7 @@ export {
     TokenEstimator,
 } from './TokenBudget';
 export { MockLLMClient } from './MockLLMClient';
+export { OpenAICompatibleClient, OpenAICompatibleConfig, VRLLMBridge } from './OpenAICompatibleClient';
 export {
     LLMClient,
     LLMRequest,
