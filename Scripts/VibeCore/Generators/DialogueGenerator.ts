@@ -1,4 +1,11 @@
-import { BaseGenerator, GeneratorContext } from '../Core';
+import {
+    BaseGenerator,
+    CompressionStrategy,
+    ContextBudget,
+    GeneratorContext,
+    ModelCallParams,
+    SummarizeCompression,
+} from '../Core';
 
 export interface DialogueLine {
     speaker: string;
@@ -29,36 +36,39 @@ export interface DialogueInput {
 export class DialogueGenerator extends BaseGenerator<DialogueInput, DialogueFragment> {
     readonly name = 'DialogueGenerator';
 
+    protected readonly promptKey = 'dialogue-system';
+
+    protected readonly defaultParams: ModelCallParams = {
+        temperature: 0.8,
+        maxTokens: 1024,
+        responseFormat: 'json_object',
+    };
+
+    protected readonly budget: ContextBudget = {
+        maxPromptTokens: 4000,
+        reserveForResponse: 1024,
+    };
+
+    protected readonly compression: CompressionStrategy = new SummarizeCompression();
+
     async generate(input: DialogueInput, context: GeneratorContext): Promise<DialogueFragment> {
-        const prompt = this.buildPrompt(input);
         this.log(context, `Generating dialogue: history=${input.history.length}, lastChoiceId=${input.lastChoiceId ?? 'none'}`);
 
-        const response = await context.llmClient.complete(
-            {
-                prompt,
-                systemPrompt: 'You are a branching dialogue writer',
-                temperature: 0.8,
-                maxTokens: 1024,
-            },
-            context.abortSignal
-        );
-
-        return this.parseFragment(response.text);
-    }
-
-    private buildPrompt(input: DialogueInput): string {
-        const parts = [
+        const instruction = [
             'Continue the following RPG dialogue based on the provided history.',
-            `History: ${JSON.stringify(input.history)}`,
-        ];
-        if (input.lastChoiceId) {
-            parts.push(`Last choice: ${input.lastChoiceId}`);
-        }
-        parts.push(
-            'Return JSON with fields: lines (array of {speaker, text}), mode (one of "normal", "choice", "end"), choice (optional, when mode is "choice": {options: [{id, label}]}).',
-            'Output only the JSON object, no markdown.'
+            input.lastChoiceId ? `Last choice: ${input.lastChoiceId}` : '',
+        ].filter(Boolean).join('\n');
+
+        const text = await this.chat(
+            {
+                systemPrompt: this.loadPrompt(),
+                history: [{ role: 'user', content: JSON.stringify(input.history) }],
+                userPrompt: instruction,
+            },
+            context,
         );
-        return parts.join('\n');
+
+        return this.parseFragment(text);
     }
 
     private parseFragment(text: string): DialogueFragment {

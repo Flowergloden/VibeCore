@@ -3,11 +3,11 @@ import {GeneratorContext, LLMClient, LLMRequest, LLMResponse, MockLLMClient} fro
 import {DialogueManager, DialogueRequestContext, toWireFragment} from './DialogueManager';
 
 /**
- * Spy LLM client that records every request prompt and delegates the actual
- * response to a MockLLMClient cycling the provided fixture strings.
+ * Spy LLM client that records every request message list and delegates the
+ * actual response to a MockLLMClient cycling the provided fixture strings.
  */
 class RecordingLLMClient implements LLMClient {
-    readonly prompts: string[] = [];
+    readonly messages: Array<LLMRequest['messages']> = [];
     private readonly delegate: MockLLMClient;
 
     constructor(fixtures: string[]) {
@@ -15,9 +15,17 @@ class RecordingLLMClient implements LLMClient {
     }
 
     async complete(request: LLMRequest, signal?: AbortSignal): Promise<LLMResponse> {
-        this.prompts.push(request.prompt);
+        this.messages.push(request.messages);
         return this.delegate.complete(request, signal);
     }
+}
+
+/** 拼接某次请求中全部 user 消息的 content，用于断言提示词内容。 */
+function userContents(messages: LLMRequest['messages']): string {
+    return (messages ?? [])
+        .filter((m) => m.role === 'user')
+        .map((m) => m.content)
+        .join('\n');
 }
 
 function makeGenCtx(client: LLMClient): GeneratorContext {
@@ -67,7 +75,7 @@ describe('DialogueManager', () => {
         expect(manager.getState('s1')?.history).toHaveLength(2);
 
         // Second prompt must include the first turn's text (history is fed back).
-        expect(client.prompts[1]).toContain('TURN_ONE_TEXT');
+        expect(userContents(client.messages[1])).toContain('TURN_ONE_TEXT');
     });
 
     it('S2: LastChoiceId applied on next turn then cleared', async () => {
@@ -84,13 +92,13 @@ describe('DialogueManager', () => {
 
         const ctxB: DialogueRequestContext = {handleId: 2, sessionId: 's2', lastChoiceId: 'a'};
         await manager.request(ctxB, genCtx);
-        expect(client.prompts[1]).toContain('Last choice: a');
+        expect(userContents(client.messages[1])).toContain('Last choice: a');
         expect(manager.getState('s2')?.lastChoiceId).toBe('');
         expect(manager.getState('s2')?.history.length).toBeGreaterThanOrEqual(2);
 
         const ctxC: DialogueRequestContext = {handleId: 3, sessionId: 's2', lastChoiceId: ''};
         await manager.request(ctxC, genCtx);
-        expect(client.prompts[2]).not.toContain('Last choice:');
+        expect(userContents(client.messages[2])).not.toContain('Last choice:');
     });
 
     it('S3: mode=end evicts session', async () => {
