@@ -1,4 +1,4 @@
-import { BaseGenerator, GeneratorContext } from '../Core';
+import { BaseGenerator, GeneratorContext, ModelCallParams } from '../Core';
 
 export interface WorldGeneratorInput {
     /** 世界主题，例如 "high fantasy"、"post-apocalyptic" */
@@ -27,9 +27,12 @@ export interface WorldGeneratorOutput {
 export class WorldGenerator extends BaseGenerator<WorldGeneratorInput, WorldGeneratorOutput> {
     readonly name = 'WorldGenerator';
 
+    protected readonly promptKey = 'world';
+    protected readonly defaultParams: ModelCallParams = { temperature: 0.8, maxTokens: 2048 };
+
     async generate(input: WorldGeneratorInput, context: GeneratorContext): Promise<WorldGeneratorOutput> {
         const size = input.size || 'medium';
-        const prompt = [
+        const userPrompt = [
             `Generate a ${size} fantasy game world with theme "${input.theme}".`,
             input.constraints ? `Constraints: ${input.constraints}` : '',
             'Return JSON with fields: worldName (string), description (string), regions (array of {name, description, climate, dangerLevel}).',
@@ -40,17 +43,12 @@ export class WorldGenerator extends BaseGenerator<WorldGeneratorInput, WorldGene
 
         this.log(context, `Generating world: theme=${input.theme}, size=${size}`);
 
-        const response = await context.llmClient.complete(
-            {
-                prompt,
-                systemPrompt: 'You are an expert game world designer. Respond with valid JSON only.',
-                temperature: 0.8,
-                maxTokens: 2048,
-            },
-            context.abortSignal
+        const text = await this.chat(
+            { systemPrompt: this.loadPrompt(), userPrompt },
+            context,
         );
 
-        return this.parseWorld(input.theme, response.text);
+        return this.parseWorld(input.theme, text);
     }
 
     private parseWorld(theme: string, text: string): WorldGeneratorOutput {
@@ -63,7 +61,7 @@ export class WorldGenerator extends BaseGenerator<WorldGeneratorInput, WorldGene
             if (json.worldName) worldName = String(json.worldName);
             if (json.description) description = String(json.description);
             if (Array.isArray(json.regions)) {
-                regions = json.regions.map((r: any) => ({
+                regions = json.regions.map((r: Record<string, unknown>) => ({
                     name: String(r.name || 'Unnamed Region'),
                     description: String(r.description || ''),
                     climate: r.climate ? String(r.climate) : undefined,
