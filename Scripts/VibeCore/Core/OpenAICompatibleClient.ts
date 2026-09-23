@@ -1,5 +1,6 @@
 import { toWireMessages } from './Chat';
-import { LLMClient, LLMRequest, LLMRequestError, LLMResponse, LLMUsage, ModelCallParams } from './types';
+import { buildOpenAIBody, buildOpenAIHeaders, parseOpenAIResponse } from './OpenAIWire';
+import { LLMClient, LLMRequest, LLMRequestError, LLMResponse, ModelCallParams } from './types';
 
 /** C++ 桥（UVRLLMSubsystem）在 TS 侧的结构化声明，仿 Entry.ts 对 VRDialogue 的声明方式。 */
 export interface VRLLMBridge {
@@ -21,20 +22,6 @@ export interface OpenAICompatibleConfig {
     maxRetries?: number;
 }
 
-/** OpenAI chat/completions 响应中关心的字段（snake_case wire 形状）。 */
-interface OpenAIResponse {
-    choices?: Array<{
-        message?: { content?: unknown };
-        finish_reason?: string;
-    }>;
-    usage?: {
-        prompt_tokens?: number;
-        completion_tokens?: number;
-        total_tokens?: number;
-    };
-    model?: string;
-}
-
 /** pending 请求条目。settle 时三者齐全清理：clearTimeout + removeEventListener + 删 pending map。 */
 interface PendingEntry {
     resolve: (value: LLMResponse) => void;
@@ -47,7 +34,8 @@ interface PendingEntry {
 
 /**
  * 手写 OpenAI 兼容客户端：经 C++ 桥（VRLLMBridge）发 HTTP，Promise 化，
- * 支持超时/abort 清理与指数退避重试。零依赖，纯 tsc 管线。
+ * 支持超时/abort 清理与指数退避重试。wire 组装/解析委托 Core/OpenAIWire 纯函数，
+ * 与 FetchLLMClient 共享。零依赖，纯 tsc 管线。
  */
 export class OpenAICompatibleClient implements LLMClient {
     private readonly config: OpenAICompatibleConfig;
@@ -93,12 +81,9 @@ export class OpenAICompatibleClient implements LLMClient {
                 messages = this.buildLegacyMessages(request, prompt);
             }
 
-            const body = this.buildBody(request, messages);
+            const body = buildOpenAIBody(request, messages, this.config.defaults ?? {}, this.config.model);
             const url = `${this.config.baseUrl.replace(/\/+$/, '')}/chat/completions`;
-            const headers: Record<string, string> = {
-                Authorization: `Bearer ${this.config.apiKey}`,
-                'Content-Type': 'application/json',
-            };
+            const headers = buildOpenAIHeaders(this.config.apiKey);
 
             const handleId = this.config.bridge.SendLLMRequest(
                 JSON.stringify({ method: 'POST', url, headers, body: JSON.stringify(body) }),
@@ -126,7 +111,11 @@ export class OpenAICompatibleClient implements LLMClient {
 
             const onResponse = (bSuccess: boolean, statusCode: number, responseBody: string): void => {
                 if (bSuccess && statusCode >= 200 && statusCode < 300) {
-                    this.resolveSuccess(responseBody, resolve, reject);
+                    try {
+                        resolve(parseOpenAIResponse(responseBody));
+                    } catch (err) {
+                        reject(err);
+                    }
                     return;
                 }
                 const retryable = !bSuccess || statusCode >= 500 || statusCode === 429;
@@ -149,44 +138,6 @@ export class OpenAICompatibleClient implements LLMClient {
         });
     }
 
-    /** 2xx 响应解析：JSON.parse → choices[0].message.content → LLMResponse。 */
-    private resolveSuccess(
-        body: string,
-        resolve: (value: LLMResponse) => void,
-        reject: (reason: unknown) => void,
-    ): void {
-        let parsed: OpenAIResponse;
-        try {
-            parsed = JSON.parse(body) as OpenAIResponse;
-        } catch {
-            reject(new LLMRequestError('invalid response json', { retryable: false }));
-            return;
-        }
-        const content = parsed.choices?.[0]?.message?.content;
-        if (typeof content !== 'string') {
-            reject(new LLMRequestError('invalid response json', { retryable: false }));
-            return;
-        }
-        resolve({
-            text: content,
-            usage: this.toUsage(parsed.usage),
-            model: parsed.model,
-            finishReason: parsed.choices?.[0]?.finish_reason,
-        });
-    }
-
-    /** OpenAI snake_case usage → LLMUsage camelCase。 */
-    private toUsage(usage: OpenAIResponse['usage']): LLMUsage | undefined {
-        if (usage === undefined) {
-            return undefined;
-        }
-        return {
-            promptTokens: usage.prompt_tokens ?? 0,
-            completionTokens: usage.completion_tokens ?? 0,
-            totalTokens: usage.total_tokens,
-        };
-    }
-
     /** legacy 路径：system（若有）+ user prompt。 */
     private buildLegacyMessages(request: LLMRequest, prompt: string): Record<string, unknown>[] {
         const messages: Record<string, unknown>[] = [];
@@ -195,36 +146,6 @@ export class OpenAICompatibleClient implements LLMClient {
         }
         messages.push({ role: 'user', content: prompt });
         return messages;
-    }
-
-    /** 组装 OpenAI body：request 显式值 ← config.defaults ← config.model。 */
-    private buildBody(request: LLMRequest, messages: Record<string, unknown>[]): Record<string, unknown> {
-        const defaults = this.config.defaults ?? {};
-        const body: Record<string, unknown> = {
-            model: request.model ?? defaults.model ?? this.config.model,
-            messages,
-        };
-
-        const temperature = request.temperature ?? defaults.temperature;
-        if (temperature !== undefined) {
-            body.temperature = temperature;
-        }
-        const topP = request.topP ?? defaults.topP;
-        if (topP !== undefined) {
-            body.top_p = topP;
-        }
-        const maxTokens = request.maxTokens ?? defaults.maxTokens;
-        if (maxTokens !== undefined) {
-            body.max_tokens = maxTokens;
-        }
-        const stopSequences = request.stopSequences ?? defaults.stopSequences;
-        if (stopSequences !== undefined) {
-            body.stop = stopSequences;
-        }
-        if (request.responseFormat?.type === 'json_object') {
-            body.response_format = { type: 'json_object' };
-        }
-        return body;
     }
 
     /** settle 清理（三者齐全）：clearTimeout + removeEventListener + 删 pending；防泄漏与迟到二次结算。 */

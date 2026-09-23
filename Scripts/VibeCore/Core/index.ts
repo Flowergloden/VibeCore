@@ -4,6 +4,7 @@ export {
     fromHistory,
     toWireMessage,
     toWireMessages,
+    ToolCall,
 } from './Chat';
 export {
     CompressionStrategy,
@@ -13,6 +14,7 @@ export {
 } from './Compression';
 export { AssembleParts, ContextAssembler, DefaultContextAssembler } from './ContextAssembler';
 export { BaseGenerator, Generator } from './Generator';
+export { FetchLLMClient, FetchLLMClientConfig } from './FetchLLMClient';
 export { GeneratorRegistry } from './Registry';
 export {
     applyBudget,
@@ -21,6 +23,13 @@ export {
     TokenEstimator,
 } from './TokenBudget';
 export { MockLLMClient } from './MockLLMClient';
+export {
+    buildOpenAIBody,
+    buildOpenAIHeaders,
+    parseOpenAIResponse,
+    redactSecret,
+    toWireToolDefinition,
+} from './OpenAIWire';
 export { OpenAICompatibleClient, OpenAICompatibleConfig, VRLLMBridge } from './OpenAICompatibleClient';
 export {
     LLMClient,
@@ -31,4 +40,5 @@ export {
     ModelCallParams,
     GeneratorContext,
     GeneratorLogger,
+    ToolDefinition,
 } from './types';

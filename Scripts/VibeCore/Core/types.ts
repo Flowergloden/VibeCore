@@ -1,4 +1,4 @@
-import { ChatMessage } from './Chat';
+import { ChatMessage, ToolCall } from './Chat';
 
 export interface LLMRequest {
     /** legacy 路径：单次 prompt。新路径优先传 messages；两者皆缺时由 client reject。 */
@@ -14,6 +14,15 @@ export interface LLMRequest {
     maxTokens?: number;
     topP?: number;
     stopSequences?: string[];
+    /** 可选工具定义列表；提供时由 client 序列化为 OpenAI wire 的 `tools` 字段。 */
+    tools?: ToolDefinition[];
+}
+
+/** OpenAI 兼容工具定义；parameters 为 JSON Schema 对象。 */
+export interface ToolDefinition {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
 }
 
 /** 每 generator 模型调用参数（默认值合并层，见 BaseGenerator.defaultParams）。 */
@@ -50,6 +59,8 @@ export interface LLMResponse {
     usage?: LLMUsage;
     model?: string;
     finishReason?: string;
+    /** 响应携带的工具调用列表（camelCase）；无工具调用时为 undefined。 */
+    toolCalls?: ToolCall[];
 }
 
 export interface GeneratorContext {
