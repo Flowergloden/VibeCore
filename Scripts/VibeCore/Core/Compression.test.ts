@@ -61,4 +61,52 @@ describe('SummarizeCompression', () => {
         expect(result).toBe(messages);
         expect(llmClient.complete).not.toHaveBeenCalled();
     });
+
+    it('aligns the oldest-half split to chain-group boundaries instead of cutting a tool-call chain', async () => {
+        // u0,u1 + 链组(assistant+tool) + u2,u3,u4：按条数对半切会把链组切成两半，
+        // 单元对齐后链组整体进入摘要输入
+        const chain: ChatMessage[] = [
+            {
+                role: 'assistant',
+                content: '',
+                toolCalls: [{ id: 'c1', name: 'roll_dice', arguments: '{}' }],
+            },
+            { role: 'tool', content: 'result of c1', toolCallId: 'c1' },
+        ];
+        const tail = Array.from({ length: 3 }, (_, i) => userMessage(2 + i));
+        const messages: ChatMessage[] = [userMessage(0), userMessage(1), ...chain, ...tail];
+        const budget: ContextBudget = { maxPromptTokens: 55, reserveForResponse: 0 };
+        const llmClient: LLMClient = {
+            complete: jest.fn().mockResolvedValue({ text: 'summary text' }),
+        };
+        const context = makeContext(llmClient);
+
+        const result = await new SummarizeCompression().compress(messages, budget, estimator, context);
+
+        // 摘要输入中链组完整（assistant 的 toolCalls 与其 tool 应答同时出现）
+        const payload = JSON.parse(
+            (llmClient.complete as jest.Mock).mock.calls[0][0].messages[1].content,
+        ) as ChatMessage[];
+        expect(payload.some((m) => m.toolCalls !== undefined)).toBe(true);
+        expect(payload.some((m) => m.role === 'tool')).toBe(true);
+        // 压缩结果不得残留悬空的 tool 消息（其 assistant 已被摘要替换）
+        expect(result.some((m) => m.role === 'tool')).toBe(false);
+    });
+
+    it('caps the summarization input at 50% of the budget', async () => {
+        // 10 条 user 各 9 tokens：最旧一半 = 45 tokens，超过 70 预算的 50%（35），应被裁剪
+        const users: ChatMessage[] = Array.from({ length: 10 }, (_, i) => userMessage(i));
+        const llmClient: LLMClient = {
+            complete: jest.fn().mockResolvedValue({ text: 'summary text' }),
+        };
+        const context = makeContext(llmClient);
+
+        await new SummarizeCompression().compress(users, overBudget, estimator, context);
+
+        const payload = JSON.parse(
+            (llmClient.complete as jest.Mock).mock.calls[0][0].messages[1].content,
+        ) as ChatMessage[];
+        expect(estimator.estimateMessages(payload)).toBeLessThanOrEqual(35);
+        expect(payload.length).toBeLessThan(5);
+    });
 });

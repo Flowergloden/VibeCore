@@ -1,5 +1,6 @@
 import { ChatMessage } from './Chat';
 import { applyBudget, ContextBudget, TokenEstimator } from './TokenBudget';
+import { groupToolChains } from './ToolChain';
 import { GeneratorContext } from './types';
 import { Prompts } from '../Generated/Prompts';
 
@@ -78,10 +79,30 @@ export class SummarizeCompression implements CompressionStrategy {
             return this.fallback.compress(messages, budget, estimator, context);
         }
 
-        // 取最旧的约一半非 system 消息做摘要，其余保持顺序保留
-        const count = Math.ceil(nonSystem.length / 2);
-        const toCompress = nonSystem.slice(0, count);
-        const remaining = nonSystem.slice(count);
+        // 取最旧的约一半非 system 消息做摘要，切分对齐链组单元边界（不切断链组）
+        const units = groupToolChains(nonSystem);
+        const target = Math.ceil(nonSystem.length / 2);
+        const toCompress: ChatMessage[] = [];
+        const remaining: ChatMessage[] = [];
+        let covered = 0;
+        let splitDone = false;
+        for (const unit of units) {
+            if (!splitDone) {
+                toCompress.push(...unit);
+                covered += unit.length;
+                splitDone = covered >= target;
+            } else {
+                remaining.push(...unit);
+            }
+        }
+
+        // 摘要输入按预算 50% 封顶：超限则从最旧侧按链组单元裁剪
+        const inputCap = Math.floor((budget.maxPromptTokens - budget.reserveForResponse) / 2);
+        const cappedInput = applyBudget(
+            toCompress,
+            { maxPromptTokens: inputCap, reserveForResponse: 0 },
+            estimator,
+        ).messages;
 
         let summary: string;
         try {
@@ -89,7 +110,7 @@ export class SummarizeCompression implements CompressionStrategy {
                 {
                     messages: [
                         { role: 'system', content: Prompts['compression'] },
-                        { role: 'user', content: JSON.stringify(toCompress) ?? '' },
+                        { role: 'user', content: JSON.stringify(cappedInput) ?? '' },
                     ],
                 },
                 context.abortSignal,

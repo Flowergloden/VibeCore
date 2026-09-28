@@ -23,6 +23,7 @@ export {
     TokenEstimator,
 } from './TokenBudget';
 export { MockLLMClient } from './MockLLMClient';
+export { groupToolChains } from './ToolChain';
 export {
     buildOpenAIBody,
     buildOpenAIHeaders,
@@ -40,5 +41,6 @@ export {
     ModelCallParams,
     GeneratorContext,
     GeneratorLogger,
+    ToolChoice,
     ToolDefinition,
 } from './types';

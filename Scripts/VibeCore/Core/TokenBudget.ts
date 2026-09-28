@@ -1,4 +1,5 @@
 import { ChatMessage } from './Chat';
+import { groupToolChains } from './ToolChain';
 
 /** Token 估算器接口：对文本与消息列表做 token 数估算。 */
 export interface TokenEstimator {
@@ -49,7 +50,7 @@ export class CharTokenEstimator implements TokenEstimator {
  * - 目标上限 = maxPromptTokens - reserveForResponse；
  * - 未超限 → 原样返回（droppedCount=0）；
  * - 超限 → 保留全部 system 消息 + 最新尾部，从中间最旧的非 system 消息开始丢弃，
- *   直到估算值 <= 上限；
+ *   直到估算值 <= 上限；丢弃以链组单元为最小粒度（不拆散 assistant(toolCalls)+tool 序列）；
  * - 预算极小（连 system 都超）→ 返回仅 system 消息且 droppedCount>0，不抛错。
  */
 export function applyBudget(
@@ -63,7 +64,8 @@ export function applyBudget(
     }
 
     const systemMessages = messages.filter((m) => m.role === 'system');
-    const nonSystem = messages.filter((m) => m.role !== 'system');
+    const units = groupToolChains(messages.filter((m) => m.role !== 'system'));
+    const nonSystemCount = units.reduce((sum, u) => sum + u.length, 0);
 
     // 预算极小：连 system 都超 → 仅返回 system，不抛错
     if (estimator.estimateMessages(systemMessages) > limit) {
@@ -73,16 +75,19 @@ export function applyBudget(
         };
     }
 
-    // 保留全部 system + 最新尾部：从最旧的非 system 开始逐条丢弃
+    // 保留全部 system + 最新尾部：从最旧的非 system 单元开始逐单元丢弃
     const kept: ChatMessage[] = [...systemMessages];
-    for (let i = 0; i < nonSystem.length; i += 1) {
-        const candidate = [...kept, ...nonSystem.slice(i)];
+    let dropped = 0;
+    for (let i = 0; i < units.length; i += 1) {
+        const rest = units.slice(i).flat();
+        const candidate = [...kept, ...rest];
         if (estimator.estimateMessages(candidate) <= limit) {
-            kept.push(...nonSystem.slice(i));
-            return { messages: kept, droppedCount: i };
+            kept.push(...rest);
+            return { messages: kept, droppedCount: dropped };
         }
+        dropped += units[i].length;
     }
 
     // 不可达兜底：system 单独不超但全量超时，循环内必有可行点
-    return { messages: systemMessages, droppedCount: nonSystem.length };
+    return { messages: systemMessages, droppedCount: nonSystemCount };
 }

@@ -51,4 +51,29 @@ describe('applyBudget', () => {
         expect(result.messages).toEqual([system]);
         expect(result.droppedCount).toBeGreaterThan(0);
     });
+
+    it('never splits a tool-call chain: the drop boundary aligns to chain-group units', () => {
+        // 5 条旧 user（各 9 tokens）+ 链组（assistant 4 + tool 7）+ 2 条新 user（各 9），共 74
+        const oldUsers = Array.from({ length: 5 }, (_, i) => userMessage(i));
+        const chain: ChatMessage[] = [
+            {
+                role: 'assistant',
+                content: '',
+                toolCalls: [{ id: 'c1', name: 'roll_dice', arguments: '{}' }],
+            },
+            { role: 'tool', content: 'result of c1', toolCallId: 'c1' },
+        ];
+        const recentUsers = Array.from({ length: 2 }, (_, i) => userMessage(10 + i));
+        const messages = [...oldUsers, ...chain, ...recentUsers];
+        // 上限 25：逐条丢弃会在 assistant/tool 中间切开（留下悬空 tool 消息），
+        // 单元粒度丢弃则整条链组一起被丢弃
+        const budget: ContextBudget = { maxPromptTokens: 25, reserveForResponse: 0 };
+
+        const result = applyBudget(messages, budget, estimator);
+
+        expect(estimator.estimateMessages(result.messages)).toBeLessThanOrEqual(25);
+        expect(result.messages.some((m) => m.role === 'tool')).toBe(false);
+        expect(result.messages.some((m) => m.toolCalls !== undefined)).toBe(false);
+        expect(result.messages).toEqual(recentUsers);
+    });
 });

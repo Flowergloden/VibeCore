@@ -50,11 +50,32 @@ export function buildOpenAIBody(
     if (stopSequences !== undefined) {
         body.stop = stopSequences;
     }
-    if (request.responseFormat?.type === 'json_object') {
+    if (request.responseJsonSchema !== undefined) {
+        body.response_format = {
+            type: 'json_schema',
+            json_schema: {
+                name: request.responseJsonSchema.name,
+                schema: request.responseJsonSchema.schema,
+                ...(request.responseJsonSchema.strict !== undefined
+                    ? { strict: request.responseJsonSchema.strict }
+                    : {}),
+            },
+        };
+    } else if (request.responseFormat?.type === 'json_object') {
         body.response_format = { type: 'json_object' };
     }
     if (request.tools !== undefined && request.tools.length > 0) {
         body.tools = request.tools.map(toWireToolDefinition);
+    }
+    if (request.toolChoice !== undefined) {
+        body.tool_choice =
+            typeof request.toolChoice === 'string'
+                ? request.toolChoice
+                : { type: 'function', function: { name: request.toolChoice.name } };
+    }
+    if (request.extraBody !== undefined) {
+        // 逃生舱最后合并：键冲突时以 extraBody 为准（可覆盖 model 等标准字段）
+        Object.assign(body, request.extraBody);
     }
     return body;
 }

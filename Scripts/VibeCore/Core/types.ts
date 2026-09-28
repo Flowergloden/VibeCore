@@ -16,7 +16,16 @@ export interface LLMRequest {
     stopSequences?: string[];
     /** 可选工具定义列表；提供时由 client 序列化为 OpenAI wire 的 `tools` 字段。 */
     tools?: ToolDefinition[];
+    /** 工具调用策略；缺省不发送 tool_choice。 */
+    toolChoice?: ToolChoice;
+    /** 供应商扩展字段逃生舱：最后合并进请求 body，键冲突时以本字段为准。 */
+    extraBody?: Record<string, unknown>;
+    /** JSON Schema 结构化输出；提供时优先于 responseFormat，映射为 response_format json_schema。 */
+    responseJsonSchema?: { name: string; schema: Record<string, unknown>; strict?: boolean };
 }
+
+/** 工具调用策略：枚举原样透传；{ name } 强制调用指定工具。 */
+export type ToolChoice = 'auto' | 'none' | 'required' | { name: string };
 
 /** OpenAI 兼容工具定义；parameters 为 JSON Schema 对象。 */
 export interface ToolDefinition {
