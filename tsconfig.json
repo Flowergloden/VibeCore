@@ -20,5 +20,5 @@
     "noUnusedParameters": true
   },
   "include": ["Scripts/**/*.ts"],
-  "exclude": ["node_modules", "Content/JavaScript"]
+  "exclude": ["node_modules", "Content/JavaScript", "**/*.test.ts"]
 }

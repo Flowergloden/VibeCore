@@ -1,12 +1,10 @@
 {
   "name": "vibecore",
   "version": "0.1.0",
-  "description": "Core TypeScript generators for LLM-driven content creation in VibeRPG",
-  "main": "Content/JavaScript/VibeCore/index.js",
-  "types": "Content/JavaScript/VibeCore/index.d.ts",
+  "description": "Minimal OpenAI-compatible LLM client for VibeRPG",
   "private": true,
   "scripts": {
-    "build": "node ./Tools/Generate-Prompts.mjs && tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json",
     "watch": "tsc -p tsconfig.json --watch",
     "test": "jest"
   },

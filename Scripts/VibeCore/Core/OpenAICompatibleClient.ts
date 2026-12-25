@@ -2,7 +2,7 @@ import { toWireMessages } from './Chat';
 import { buildOpenAIBody, buildOpenAIHeaders, parseOpenAIResponse } from './OpenAIWire';
 import { LLMClient, LLMRequest, LLMRequestError, LLMResponse, ModelCallParams } from './types';
 
-/** C++ 桥（UVRLLMSubsystem）在 TS 侧的结构化声明，仿 Entry.ts 对 VRDialogue 的声明方式。 */
+/** C++ 桥（UVRLLMSubsystem）在 TS 侧的结构化声明。 */
 export interface VRLLMBridge {
     SendLLMRequest(requestJson: string): number;
     CancelLLMRequest(handleId: number): void;
@@ -34,8 +34,8 @@ interface PendingEntry {
 
 /**
  * 手写 OpenAI 兼容客户端：经 C++ 桥（VRLLMBridge）发 HTTP，Promise 化，
- * 支持超时/abort 清理与指数退避重试。wire 组装/解析委托 Core/OpenAIWire 纯函数，
- * 与 FetchLLMClient 共享。零依赖，纯 tsc 管线。
+ * 支持超时/abort 清理与指数退避重试。wire 组装/解析委托 Core/OpenAIWire 纯函数。
+ * 零依赖，纯 tsc 管线。
  */
 export class OpenAICompatibleClient implements LLMClient {
     private readonly config: OpenAICompatibleConfig;

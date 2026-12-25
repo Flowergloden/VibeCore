@@ -3,7 +3,7 @@
   "Version": 1,
   "VersionName": "0.1.0",
   "FriendlyName": "VibeCore",
-  "Description": "Core TypeScript generators for LLM-driven content creation",
+  "Description": "Minimal OpenAI-compatible LLM client",
   "Category": "Programming",
   "CreatedBy": "VibeRPG Team",
   "CreatedByURL": "",

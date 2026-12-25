@@ -34,7 +34,13 @@ export interface ToolDefinition {
     parameters: Record<string, unknown>;
 }
 
-/** 每 generator 模型调用参数（默认值合并层，见 BaseGenerator.defaultParams）。 */
+/** 注册进 agent 循环的工具：定义 + 执行函数（输入参数 JSON 字符串，输出结果字符串）。 */
+export interface AgentTool {
+    definition: ToolDefinition;
+    execute(argsJson: string): Promise<string> | string;
+}
+
+/** 模型调用默认参数（客户端 defaults 合并层）。 */
 export interface ModelCallParams {
     temperature?: number;
     topP?: number;
@@ -70,18 +76,6 @@ export interface LLMResponse {
     finishReason?: string;
     /** 响应携带的工具调用列表（camelCase）；无工具调用时为 undefined。 */
     toolCalls?: ToolCall[];
-}
-
-export interface GeneratorContext {
-    readonly llmClient: LLMClient;
-    readonly abortSignal?: AbortSignal;
-    readonly logger?: GeneratorLogger;
-}
-
-export interface GeneratorLogger {
-    log(message: string): void;
-    warn(message: string): void;
-    error(message: string): void;
 }
 
 export interface LLMClient {
