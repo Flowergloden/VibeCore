@@ -55,6 +55,7 @@ lets a new person join. A person sees and ends their own sign-ins; the owners en
 - An owner link lasts 10 minutes and is used once; a fresh one makes the previous invalid. A device link too, one per
   person; only the person makes one, for themself, from their page: a session's agents (a worker) and the server are
   refused, and no agent tool makes one. Its secret is kept only as its hash, and a removed person's goes with them.
+- A sign-in of a provider that says `linksDevices: false` makes no device link, so none outlives it that way.
 - A device link opens at the page's own address when that is one of the Pi's host names, else at the Pi's host name
   (the public address's first, as https: `PublicAddresses`' `host` address), else at the page's loopback address.
   Never through a relay, also when the relay's address ranks first for invites: through a relay (Radius) a sign-in

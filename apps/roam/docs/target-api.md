@@ -5039,7 +5039,9 @@ action.run((ctx) => rename.renamePerson({ name: "Leonardo" }, ctx));
   (`Http`'s `hosts`), else the Pi's host name (`PublicAddresses`' `host` address: the public address's first, as
   https), else the page's loopback origin; never a relay's, also when it ranks first for invites. A page that came
   through a relay on a Pi with no host name is refused (`linkNoAddress`): a sign-in through a relay counts only as the
-  identity the relay names (Rule 2 above), which a link's isn't. Without a host name (`PublicBase`'s `host`) the
+  identity the relay names (Rule 2 above), which a link's isn't. The sign-ins of a provider that says
+  `linksDevices: false` make none (`linkNotHere`) while it is registered: a sign-in a program keeps on a computer makes no
+  other that outlives its end. Without a host name (`PublicBase`'s `host`) the
   panel says a link opens only on this device (on a loopback page) and draws the parts plugins add at `device`
   (`PublicAddressParts`, `/v1/web/things`): the Radius plugin's, for an owner, the Pi's page in Radius to sign in at
   there (or its offer of remote access), the public address's, for its editors, how to add a host name. The sign-in

@@ -1,11 +1,12 @@
 // `MySignIns` on the server: a person's own sign-ins, served from `SignIns`' rows of that person, and their device
 // links (`device-link.ts`). One object per person, held by every device of theirs: nothing in it is one device's.
 
-import { type FacetHost, forbidden, mapShared, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
+import { type FacetHost, forbidden, invalid, mapShared, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
 import { Http, PublicAddresses } from "@earendil-works/pi-roam/v1/server";
 import { type SignInProvider, SignInProviders, SignIns } from "./contract.server.ts";
 import { type MySignIn, MySignIns } from "./contract.ts";
 import { DeviceLinks, deviceLinkOrigin, deviceLinkUrl } from "./device-link.ts";
+import { messages } from "./messages.ts";
 
 /** Serves `MySignIns` on `host`. */
 export function serveMine(host: FacetHost<PiRoamPrincipal>): void {
@@ -32,6 +33,11 @@ export function serveMine(host: FacetHost<PiRoamPrincipal>): void {
 			more: (ctx) => list.more(ctx),
 			revoke: ({ signIn }, ctx) => signIns.revoke({ person, signIn }, ctx),
 			linkDevice: async ({ origin }, ctx) => {
+				// The call's own sign-in: the object is the person's on every device. None named: another authenticator's
+				// (a test server's own).
+				const caller = ctx.principal as PiRoamPrincipal;
+				const signIn = caller.kind === "person" ? caller.signIn : undefined;
+				if (signIn !== undefined) checkLinks(await signIns.providerOf(signIn, ctx), providers.value);
 				// Where the link opens is decided first: a page that can't have one leaves the previous link as it was.
 				const hosted = addresses.value.find((address) => address.kind === "host")?.origin;
 				const at = deviceLinkOrigin(origin, router.value.hosts, hosted);
@@ -39,6 +45,17 @@ export function serveMine(host: FacetHost<PiRoamPrincipal>): void {
 				return { url: deviceLinkUrl(at, token), expiresAt };
 			},
 		};
+	});
+}
+
+/**
+ * Refuses a device link to a sign-in of `provider` when that one's make none (`linksDevices: false`), and to one that
+ * ended (`null`). A provider registered under no name says nothing: a relay's identities are such, and theirs may.
+ */
+function checkLinks(provider: string | null, providers: ReadonlyMap<string, SignInProvider>): void {
+	if (provider !== null && providers.get(provider)?.linksDevices !== false) return;
+	throw invalid("args", "sign-in: this sign-in makes no links for other devices", {
+		message: messages.message("linkNotHere"),
 	});
 }
 

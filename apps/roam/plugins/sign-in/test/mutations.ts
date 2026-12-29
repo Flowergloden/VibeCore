@@ -184,6 +184,14 @@ const MUTATIONS: readonly Mutation[] = [
 		tests: ["plugins/host-bridge/test/link-page-framed.test.ts"],
 		fails: "+   'frame ready'",
 	},
+	{
+		rule: "a sign-in whose provider makes no device links makes none",
+		file: `${S}/mine.ts`,
+		find: "if (signIn !== undefined) checkLinks(await signIns.providerOf(signIn, ctx), providers.value);",
+		replace: "",
+		tests: [`${S}/test/device-link.test.ts`],
+		fails: "Missing expected rejection",
+	},
 ];
 
 await mutate(MUTATIONS);

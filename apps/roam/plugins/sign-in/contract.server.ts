@@ -98,6 +98,8 @@ export const SignIns = signInPlugin.local("sign-ins", {
 			}),
 			obj({ signIn: SignInId, token: str() }),
 		),
+		/** The provider sign-in `signIn` came from, `null` once it ended. */
+		providerOf: method(SignInId, union([str(), nul()])),
 		/** The principal `token` authenticates as, or `null` (unknown, revoked, expired, malformed). */
 		verify: method(str(), union([PiRoamPrincipal, nul()])),
 		/**
@@ -188,10 +190,15 @@ export const SignInFlow = signInPlugin.local("flow", {
  */
 export type SignInRoute = (request: HttpRequest, ctx: Ctx) => Promise<HttpResponse>;
 
-/** One sign-in provider: its name (its routes' prefix), its title as people see it, and its routes. */
+/**
+ * One sign-in provider: its name (its routes' prefix), its title as people see it, and its routes. `linksDevices: false`:
+ * its sign-ins make no link for another device (`MySignIns.linkDevice`), so none outlives them that way (sign-ins a
+ * program keeps on a computer, not a browser of the person's own); left out, they do.
+ */
 export type SignInProvider = {
 	readonly name: string;
 	readonly title: MessageData;
+	readonly linksDevices?: false;
 	readonly routes: Readonly<Record<string, SignInRoute>>;
 };
 
