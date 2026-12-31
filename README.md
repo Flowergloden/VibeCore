@@ -1,210 +1,136 @@
-<p align="center">
-  <a href="https://pi.dev">
-    <img alt="pi logo" src="https://pi.dev/logo-auto.svg" width="128">
-  </a>
-</p>
-<p align="center">
-  <a href="https://discord.com/invite/3cU7Bz4UPx"><img alt="Discord" src="https://img.shields.io/badge/discord-community-5865F2?style=flat-square&logo=discord&logoColor=white" /></a>
-  <a href="https://www.npmjs.com/package/@earendil-works/pi-coding-agent"><img alt="npm" src="https://img.shields.io/npm/v/@earendil-works/pi-coding-agent?style=flat-square" /></a>
-</p>
+# VibeCore
 
-> New issues and PRs from new contributors are auto-closed by default. Maintainers review auto-closed issues daily. See [CONTRIBUTING.md](CONTRIBUTING.md).
+VibeCore 现在是官方 Pi 仓库 `earendil-works/pi` 的**真实 GitHub fork**，并直接替换旧产品仓库 `Flowergloden/VibeCore` 的名称与定位，同时作为 VibeRPG 的独立 Git 插件仓库（含 `VibeCore.uplugin` 与 `Scripts/VibeCore/`）。
 
-# Pi
+## 仓库身份与已核验远端状态
 
-Pi is a minimal, extensible agent harness that you can make your own.
+- 新 fork / 当前产品仓库：`https://github.com/Flowergloden/VibeCore`
+  - 经 `gh repo view Flowergloden/VibeCore --json isFork,parent,url,defaultBranchRef` 实际核验：`isFork=true`，`parent` 为 `earendil-works/pi`。
+  - GitHub 默认分支为 `vibecore`（通过 `gh repo edit Flowergloden/VibeCore --default-branch vibecore` 设置并核验）。
+- 旧仓库归档：`https://github.com/Flowergloden/VibeCore-legacy`
+  - 由旧 `Flowergloden/VibeCore` 重命名而来，未删除；其远端 `main` 已普通快进推送至迁移前本地 `main` 的 `96e751ecf4c1ac9ce40a3c466ff92778c5d69ad1`。
+  - 迁移前本地 `main` SHA：`96e751ecf4c1ac9ce40a3c466ff92778c5d69ad1`（比旧远端多 3 个未推送提交）。
+  - 迁移前旧远端 `origin/main` SHA：`303cc4fd7a04308fc6c145885c09c2c32b30c88d`。
 
-Adapt Pi to your workflows, not the other way around. Customize Pi with [extensions](packages/coding-agent/docs/extensions.md), [skills](packages/coding-agent/docs/skills.md), [prompt templates](packages/coding-agent/docs/prompt-templates.md), and [themes](packages/coding-agent/docs/themes.md). Bundle them as [Pi packages](packages/coding-agent/docs/packages.md) and share via npm or git.
+## 阶段边界：新旧 API 临时共存
 
-Pi ships with powerful defaults but skips features like sub-agents and plan mode. Ask Pi to build what you want, or install a package that does it your way.
+当前处于阶段 A（通用 Agent 运行时底座与显式诊断探针）：
 
-Use Pi [interactively](packages/coding-agent/docs/usage.md), automate it in [print or JSON mode](packages/coding-agent/docs/cli.md), control it over [RPC](packages/coding-agent/docs/rpc.md), or build apps with the [Pi TypeScript SDK](packages/coding-agent/docs/sdk.md). See [OpenClaw](https://github.com/OpenClaw/OpenClaw) for a real-world integration.
+- 新 Pi Agent 运行时将新增在 `Scripts/VibeCore/AgentRuntime/`（以及显式探针 `Scripts/VibeCore/AgentProbe/`）并通过 esbuild 产出 CommonJS bundle。
+- 旧整包客户端 API（`Scripts/VibeCore/Core/` 的 `OpenAICompatibleClient`、`Chat`、`OpenAIWire` 与 `index.ts`）在本阶段**保留不删**，继续由 Demo（`import { ... } from 'VibeCore'`）使用，编译产物仍输出到项目根 `Content/JavaScript/VibeCore/`。
+- 新旧 API 共存只是阶段 A 的过渡安排：阶段 B 做正式叙事 runtime 迁移，到**阶段 C** 才迁移 Demo 并删除旧公开 API。
+- 本阶段不迁移正式 `ModelRuntimeEntry` / `model-runtime-bridge` 职责，不改原生 Store / FlowGraph / SaveGame 权威边界。
 
-## Getting started
+## 固定上游版本与四包闭包
 
-Install the command-line interface:
+- 上游仓库：`https://github.com/earendil-works/pi`
+- 固定 release tag：`v1.12.0`
+- 固定 commit：`145f6b3a1f9239e82e587ad60a17290227ae1b55`（`git rev-parse v1.12.0^{commit}` 已核对一致）
+- 四包源码闭包（直接保留在仓库根 `packages/` 下，与 tag 内容逐字节一致，不改上游 agent/provider 源码）：
+  - `packages/agent`（`@earendil-works/pi-agent-core`）
+  - `packages/ai`（`@earendil-works/pi-ai`）
+  - `packages/schema`（`@earendil-works/pi-schema`）
+  - `packages/telemetry`（`@earendil-works/pi-telemetry`）
+- 根 `package.json` **不声明 `workspaces`**，默认 `npm install` 不会安装整个 Pi monorepo；Pi 四包通过 tsconfig/esbuild alias 映射到本仓库 `packages/*/src` 源码，不从 npm 安装 `@earendil-works/*` 包。当前 npm 依赖闭包仅含 Jest / ts-jest / TypeScript / esbuild 等开发依赖，未安装 `@aws-sdk/client-bedrock*`、`@google/genai` 等未使用 Provider SDK；后续运行时 npm 最小依赖按实际 esbuild import 闭包再精确追加。
+- 机器可读的上游与分支/remote 清单见 `UPSTREAM.json`。
 
-```bash
-curl -fsSL https://pi.dev/install.sh | sh
-```
+## 分支与 remote 职责
 
-On Windows:
+### 分支
 
-```shell
-powershell -c "irm https://pi.dev/install.ps1 | iex"
-```
+| 分支 | 指向与职责 |
+| --- | --- |
+| `main`（本地，跟踪 `origin/main`） | Pi 上游镜像分支；本地与 `origin/main` 对齐（当前为上游 `main` 的 `58ac65df2476a35430267a9d0c77fb9f9cb9a5a4`），用于从 `upstream` 同步上游历史。不强推远端 `main`。 |
+| `vibecore`（本地与 `origin/vibecore`，GitHub 默认分支） | 产品下游分支，从 `v1.12.0`（`145f6b3a1f9239e82e587ad60a17290227ae1b55`）建立，包含 VibeCore 插件文件与下游适配提交。 |
+| `legacy-vibecore`（远端 `origin/legacy-vibecore`） | 保存旧 VibeCore 完整历史，指向 `96e751ecf4c1ac9ce40a3c466ff92778c5d69ad1`。 |
+| `pre-pi-main`（仅本地） | 迁移前本地 `main` 的本地标记，指向 `96e751ecf4c1ac9ce40a3c466ff92778c5d69ad1`，供回查与选择性恢复。 |
 
-The installer pins all dependencies and updates Pi with `pi update`. Alternatively, install directly with npm, which does not pin transitive dependencies:
+### Remotes
 
-```bash
-npm install -g --ignore-scripts @earendil-works/pi-coding-agent
-```
+- `origin`：`https://github.com/Flowergloden/VibeCore.git`（fetch/push）——产品 fork，承载 `vibecore`、`main` 镜像与 `legacy-vibecore`。
+- `upstream`：`https://github.com/earendil-works/pi.git`（fetch/push）——官方 Pi 上游，用于拉取上游提交与 tags（不向其推送）。
 
-Pi requires Node.js 22.19 or newer. The macOS, Linux, and Windows installers can install it if needed. Pi does not require dependency lifecycle scripts for a normal npm installation.
+## 许可证与第三方声明位置
 
-Start Pi in the directory where you want it to work:
+- Pi 上游 MIT 许可证：仓库根 `LICENSE`（MIT）。
+- `pi-schema` 第三方声明目录：`packages/schema/THIRD_PARTY_NOTICES/`，其中实际许可证文件为 `packages/schema/THIRD_PARTY_NOTICES/typebox-LICENSE`。
+- 各子包 `package.json` 亦声明 `"license": "MIT"`。后续 esbuild bundle 外部 npm 依赖的许可证文本收集由构建脚本任务补充。
 
-```bash
-cd /path/to/project
-pi
-```
+## 后续上游同步方式
 
-For a built-in AI provider, run `/login` inside Pi to connect a subscription or API key. Then give Pi a task.
-
-See the [documentation](https://pi.dev/docs/latest) for full setup and usage instructions, or [visit pi.dev](https://pi.dev) for demos.
-
-## Run with Nix
-
-```bash
-nix run github:earendil-works/pi/stable
-```
-
-`stable` points at the latest release. Install it with `nix profile add github:earendil-works/pi/stable` and update with `nix profile upgrade pi`. Use a release tag such as `github:earendil-works/pi/v1.0.0` to pin a version, or `github:earendil-works/pi` for unreleased changes on `main`. Nix builds Pi from source.
-
-Supports ARM64 and x86-64 on Linux and macOS. Use `nix build .` or `nix run .` to build or run your checkout.
-
-Nix builds are offline, so the bundled model data comes from a pi.dev model catalog revision pinned in `nix/model-catalog.json`. At runtime, Pi still overlays newer catalog data from pi.dev as usual. The Nix workflow replaces the pin on `main` when it no longer matches the checkout, for example after a provider is added or gains a new model type. To refresh it by hand:
+上游同步走 `upstream` → `main` 镜像 → merge 到 `vibecore`，不把无关历史合并进 `vibecore`，也不整树覆盖下游插件文件：
 
 ```bash
-npm run update:model-catalog-pin
+# 1. 拉取上游与 tags（带本地代理环境变量）
+git fetch upstream --tags --prune
+
+# 2. 更新本地 main 镜像（本地 main 跟踪 origin/main）
+git checkout main
+git merge --ff-only upstream/main
+
+# 3. 切回产品分支并合并选定的上游 tag 或提交
+git checkout vibecore
+git merge <上游 tag 或 commit>
+
+# 4. 审查并保留下游改动：根 package.json（无 workspaces）、tsconfig*.json、
+#    jest.config.js、VibeCore.uplugin、Scripts/VibeCore/、README.md、UPSTREAM.json
 ```
 
-## Packages
+如确认需要将本地镜像同步到 `origin/main`，在单独审查并授权后执行普通推送；不强推 `main`。
 
-This monorepo contains the Pi CLI and its supporting libraries.
+## 目录布局与构建 / 测试入口
 
-| Package | Description |
-|---------|-------------|
-| **[@earendil-works/chord](packages/chord)** | Object runtime for apps across processes: contracts, documents, a store, links, plugins with hot reload, HTTP, workers, web and terminal clients |
-| **[@earendil-works/pi-telemetry](packages/telemetry)** | Vendor-neutral telemetry contracts, reference adapter, conformance tests, and typed schemas |
-| **[@earendil-works/pi-ai](packages/ai)** | Unified multi-provider LLM API (OpenAI, Anthropic, Google, etc.) |
-| **[@earendil-works/pi-durable](packages/durable)** | Durable conversation, task, and document runtime |
-| **[@earendil-works/pi-agent-core](packages/agent)** | Agent runtime with tool calling and state management |
-| **[@earendil-works/pi-coding-agent](packages/coding-agent)** | Interactive coding agent CLI |
-| **[@earendil-works/pi-tui](packages/tui)** | Terminal UI library with differential rendering |
+```text
+Plugins/VibeCore/
+├── VibeCore.uplugin                 # Unreal 插件描述
+├── UPSTREAM.json                    # 固定上游版本、分支与 remote 清单
+├── LICENSE                          # MIT 许可证
+├── package.json / package-lock.json # 无 workspaces 的精简 npm 配置
+├── tsconfig.json                    # 旧插件 tsc 编译 + Pi 四包 paths 映射
+├── tsconfig.runtime.json            # 新运行时/探针 noEmit 类型检查配置
+├── tsconfig.jest.json               # ts-jest 使用的 CJS noEmit 配置
+├── jest.config.js                   # 仅匹配 Scripts/VibeCore 测试，含 Pi 源码 moduleNameMapper
+├── packages/                        # Pi 上游 monorepo 源码树（仅四包进入 VibeCore 闭包）
+└── Scripts/                         # 与上游 scripts/ 在 Windows 下合并为同一物理目录
+    └── VibeCore/                    # VibeCore 自有 TS 源码与 Jest 测试
+        ├── Core/                    # 阶段 A 保留的旧整包客户端与测试
+        └── index.ts                 # 旧公开入口（编译到 Content/JavaScript/VibeCore/）
+```
 
-For Slack/chat automation and workflows see [earendil-works/pi-chat](https://github.com/earendil-works/pi-chat).
+注意：上游根目录同时存在 `scripts/` 与 `Scripts/`（Windows 大小写不敏感，落到同一物理目录，但 Git 路径无文件名冲突）。因此旧 `tsc` 的 `include` 限定为 `Scripts/VibeCore/**/*.ts`（并排除 `AgentRuntime` / `AgentProbe` 子树），Jest 的 `roots`/`testMatch` 也限定在 `Scripts/VibeCore/`，避免把上游脚本编入插件产物或误跑上游测试。
 
-## Permissions & Containerization
-
-Pi does not include a built-in permission system for restricting filesystem, process, network, or credential access. By default, it runs with the permissions of the user and process that launched it.
-
-If you need stronger boundaries, containerize or sandbox Pi. See [packages/coding-agent/docs/containerization.md](packages/coding-agent/docs/containerization.md) for three patterns:
-
-- **Gondolin extension**: keep `pi` and provider auth on the host while routing built-in tools and `!` commands into a local Linux micro-VM.
-- **Plain Docker**: run the whole `pi` process in a local container for simple isolation.
-- **OpenShell**: run the whole `pi` process in a policy-controlled sandbox.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines and [AGENTS.md](AGENTS.md) for project-specific rules (for both humans and agents).  Longer term plans for Pi can also be found in [RFCs](https://rfc.earendil.com/keyword/pi).
-
-## Development
+当前已实现的命令（在 `Plugins/VibeCore/` 下执行）：
 
 ```bash
-npm install --ignore-scripts  # Install all dependencies without running lifecycle scripts
-npm run build         # Refresh model data, then build all packages
-npm run build:offline # Rebuild using existing model data without network access
-npm run check         # Lint, format, and type check
-./test.sh            # Run tests (skips LLM-dependent tests without API keys)
-./pi-test.sh         # Run pi from sources (can be run from any directory)
+npm install                    # 只安装根 package.json 声明的最小开发依赖闭包
+./node_modules/.bin/esbuild --version   # 已安装 esbuild 0.28.2，可直接执行
+npm run build                  # 当前为 tsc -p tsconfig.json，编译旧客户端到 ../../Content/JavaScript/VibeCore
+npm test                       # jest + ts-jest，当前 3 套件 25 用例通过
 ```
 
-### Using local packages outside the monorepo
+后续任务 4.1 会将 `npm run build` 扩展为“清理 VibeCore 自有输出子树 → 旧 `tsc` 整包编译 → esbuild CJS bundle”，产出 `Content/JavaScript/VibeCore/AgentRuntime/index.js` 与显式探针 bundle；当前尚未串接该 esbuild bundle 步骤。
 
-Build every public package into one coherent local artifact set:
+## 运行时开发配置说明（供 3.x / 4.x 任务使用）
 
-```bash
-npm run pack:packages -- --out .artifacts/pi-packages
+- 根 `tsconfig.json` 的 `baseUrl` + `paths` 已将四个包名及子路径映射到本地 `packages/` 源码：
+  - `@earendil-works/pi-agent-core` → `packages/agent/src/index.ts`，`/*` → `packages/agent/src/...`
+  - `@earendil-works/pi-ai` → `packages/ai/src/index.ts`，`api/*` → `packages/ai/src/api/*.ts`，其余 `/*` → `packages/ai/src/...`（如 `models` → `src/models.ts`）
+  - `@earendil-works/pi-schema` → `packages/schema/src/index.ts`，`/*` → `packages/schema/src/...`（含 `formats`）
+  - `@earendil-works/pi-telemetry` → `packages/telemetry/src/index.ts`，`/*` → `packages/telemetry/src/...`（含 `render`、`testing`）
+- 旧 `tsconfig.json` 保持 `rootDir: "Scripts"` 和 CJS emit，并排除 `AgentRuntime`/`AgentProbe`，避免把 `packages/` 拉入旧 `tsc` 触发 TS6059（rootDir 外文件）或 TS5097（Pi 源码内部使用 `.ts` 扩展导入）。
+- 新运行时与探针源码放入 `Scripts/VibeCore/AgentRuntime/`、`Scripts/VibeCore/AgentProbe/` 后，用 `npx tsc -p tsconfig.runtime.json`（`noEmit: true`、`allowImportingTsExtensions: true`、`moduleResolution: bundler`）做类型检查；esbuild bundle 构建时用 esbuild 自身 alias 指向同一 `packages/` 路径，不依赖根 `tsc` 编译 Pi 源码。
+- Jest 已通过 `tsconfig.jest.json`（`noEmit` + `allowImportingTsExtensions`）和 `moduleNameMapper` 支持测试内直接 import `@earendil-works/pi-*` 源码。运行时代码应避免依赖 Node 富全局（`fetch`/`Response`/`Headers` 等），按后续任务接入显式 Web API 适配层。
+
+## 使用示例（阶段 A 保留的旧 API）
+
+```typescript
+import { OpenAICompatibleClient } from 'VibeCore';
+
+const client = new OpenAICompatibleClient({
+    bridge: vrllmBridge,
+    baseUrl: 'https://api.openai.com/v1',
+    apiKey: '...',
+    model: 'gpt-4o-mini',
+});
+const response = await client.complete({ messages: [{ role: 'user', content: '你好' }] });
 ```
-
-This refreshes model data before building `pi-ai`. To avoid network access when
-model data is already hydrated, pass `--offline-model-data`.
-
-Then configure an external project to consume one package and resolve all of
-its Pi dependencies from the same artifact set. npm is the default:
-
-```bash
-node scripts/use-local-packages.mjs \
-  --manifest .artifacts/pi-packages/manifest.json \
-  --consumer ../my-project \
-  --package @earendil-works/pi-durable \
-  --package @earendil-works/pi-agent-core
-cd ../my-project
-npm install --ignore-scripts
-```
-
-For a pnpm project, point `--consumer` at the workspace root:
-
-```bash
-node scripts/use-local-packages.mjs \
-  --manifest .artifacts/pi-packages/manifest.json \
-  --consumer ../my-project \
-  --package @earendil-works/pi-agent-core \
-  --package-manager pnpm
-cd ../my-project
-pnpm install --ignore-scripts
-```
-
-Repeat `--package` for each direct dependency. The command updates the
-consumer's `package.json` with content-addressed local `file:` references. It
-writes transitive overrides to `package.json` for npm or `pnpm-workspace.yaml`
-for pnpm. Keep the artifact directory available while installing or updating
-the consumer. Re-run both commands after changing Pi source.
-
-## Building standalone binaries from release source
-
-GitHub releases include a versioned source archive covered by the release's `SHA256SUMS` file. Extract it and run the same build script used for the official standalone binaries:
-
-```bash
-VERSION="<release-version>"
-tar -xzf "pi-${VERSION}-source.tar.gz"
-cd "pi-${VERSION}"
-./scripts/build-binaries.sh --offline-model-data --platform linux-x64 --out "$PWD/out"
-```
-
-The archive includes release model data and native prebuilds. `--offline-model-data` uses that model data without refreshing provider catalogs. The script installs dependencies and builds the executable with its runtime assets; pass `--skip-install` if dependencies are already provided.
-
-## Supply-chain hardening
-
-We treat npm dependency changes as reviewed code changes.
-
-- Direct external dependencies are pinned to exact versions. Internal workspace packages remain version-ranged.
-- `.npmrc` sets `save-exact=true` and `min-release-age=2` to avoid same-day dependency releases during npm resolution.
-- `package-lock.json` is the dependency ground truth. Pre-commit blocks accidental lockfile commits unless `PI_ALLOW_LOCKFILE_CHANGE=1` is set.
-- `npm run check` verifies pinned direct deps, native TypeScript import compatibility, and the generated coding-agent install lock.
-- The pi.dev installer installs from `packages/coding-agent/install-lock/`, generated from the root lockfile, to pin transitive deps. The npm package does not pin transitive deps.
-- Local release smoke tests and npm publication use the same tarball packer; npm publishes the validated tarballs rather than repacking workspace directories.
-- Local release installs, documented npm installs, and `pi update --self` use `--ignore-scripts` where supported.
-- CI installs with `npm ci --ignore-scripts`, and a scheduled GitHub workflow runs `npm audit --omit=dev` plus `npm audit signatures --omit=dev`.
-- Install lock generation has an explicit allowlist for dependency lifecycle scripts; new lifecycle-script deps fail checks until reviewed.
-
-## Share your OSS coding agent sessions
-
-If you use Pi or other coding agents for open source work, please share your sessions.
-
-Public OSS session data helps improve coding agents with real-world tasks, tool use, failures, and fixes instead of toy benchmarks.
-
-For the full explanation, see [this post on X](https://x.com/badlogicgames/status/2037811643774652911).
-
-To publish sessions, use [`badlogic/pi-share-hf`](https://github.com/badlogic/pi-share-hf). Read its README.md for setup instructions. All you need is a Hugging Face account, the Hugging Face CLI, and `pi-share-hf`.
-
-You can also watch [this video](https://x.com/badlogicgames/status/2041151967695634619), where I show how I publish my `pi-mono` sessions.
-
-I regularly publish my own `pi-mono` work sessions here:
-
-- [badlogicgames/pi-mono on Hugging Face](https://huggingface.co/datasets/badlogicgames/pi-mono)
-
-## License
-
-MIT
-
-### Forks and the Google AI Ultra plan sign-in
-
-pi's Google AI Ultra plan sign-in uses a Google OAuth client that Google approved for pi only (`PI_GOOGLE_AI_ULTRA_CLIENT` in [`packages/coding-agent/src/core/client-identity.ts`](packages/coding-agent/src/core/client-identity.ts)). Forks and other apps built on pi's packages must register their own Google OAuth client and replace pi's. `@earendil-works/pi-ai` ships no client; see "OAuth Providers" in [`packages/ai/README.md`](packages/ai/README.md#oauth-providers).
-
-<p align="center">
-  <a href="https://pi.dev">pi.dev</a> domain graciously donated by
-  <br /><br />
-  <a href="https://exe.dev"><img src="packages/coding-agent/docs/images/exy.png" alt="Exy mascot" width="48" /><br />exe.dev</a>
-</p>

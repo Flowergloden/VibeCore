@@ -1,0 +1,54 @@
+{
+  "repository": "https://github.com/Flowergloden/VibeCore",
+  "forkUrl": "https://github.com/Flowergloden/VibeCore",
+  "legacyRepository": "https://github.com/Flowergloden/VibeCore-legacy",
+  "upstreamUrl": "https://github.com/earendil-works/pi",
+  "tag": "v1.12.0",
+  "commit": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
+  "legacyHeadCommit": "96e751ecf4c1ac9ce40a3c466ff92778c5d69ad1",
+  "previousRemoteMainCommit": "303cc4fd7a04308fc6c145885c09c2c32b30c88d",
+  "license": {
+    "licenseFile": "LICENSE",
+    "thirdPartyNotices": [
+      "packages/schema/THIRD_PARTY_NOTICES/typebox-LICENSE"
+    ]
+  },
+  "packages": [
+    "packages/agent",
+    "packages/ai",
+    "packages/schema",
+    "packages/telemetry"
+  ],
+  "branches": {
+    "main": {
+      "local": true,
+      "remote": "origin/main",
+      "role": "Pi 上游镜像分支；本地跟踪 origin/main，用于从 upstream 同步上游历史，不强推远端 main"
+    },
+    "vibecore": {
+      "local": true,
+      "remote": "origin/vibecore",
+      "role": "默认产品下游分支；从固定 tag v1.12.0 建立，包含 VibeCore 插件与下游运行时适配"
+    },
+    "legacy-vibecore": {
+      "local": false,
+      "remote": "origin/legacy-vibecore",
+      "role": "旧 VibeCore 产品仓库的完整历史分支，指向迁移前本地 main 96e751ecf4c1ac9ce40a3c466ff92778c5d69ad1"
+    },
+    "pre-pi-main": {
+      "local": true,
+      "remote": null,
+      "role": "仅本地保留的迁移前旧 main 标记，指向 96e751ecf4c1ac9ce40a3c466ff92778c5d69ad1，便于回查与选择性恢复"
+    }
+  },
+  "remotes": {
+    "origin": {
+      "url": "https://github.com/Flowergloden/VibeCore.git",
+      "role": "产品 fork 仓库，维护 vibecore 默认分支、main 上游镜像与 legacy-vibecore 历史分支"
+    },
+    "upstream": {
+      "url": "https://github.com/earendil-works/pi.git",
+      "role": "官方 Pi 上游仓库（earendil-works/pi），用于拉取上游提交与 release tags"
+    }
+  }
+}

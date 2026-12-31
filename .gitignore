@@ -1,4 +1,6 @@
 node_modules
+node_modules/
+# VibeCore plugin sources under Scripts/ and package-lock.json are intentionally tracked.
 dist/
 .artifacts/
 *.log

@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "rootDir": ".",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": [
+    "Scripts/VibeCore/AgentRuntime/**/*.ts",
+    "Scripts/VibeCore/AgentProbe/**/*.ts"
+  ],
+  "exclude": ["node_modules", "Content/JavaScript"]
+}

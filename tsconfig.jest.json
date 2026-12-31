@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.runtime.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "node"
+  }
+}
